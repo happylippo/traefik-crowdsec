@@ -176,6 +176,13 @@ if [[ "$crowdsec_ready" != "true" ]]; then
   exit 1
 fi
 
+# Remove the deprecated CRS in-band collection from existing installations.
+legacy_crs_collection="crowdsecurity/appsec-crs-inband"
+if ./scripts/compose.sh exec -T crowdsec cscli collections list | grep -Fq "$legacy_crs_collection"; then
+  echo "Entferne veraltete CrowdSec-Sammlung $legacy_crs_collection ..."
+  ./scripts/compose.sh exec -T crowdsec cscli collections remove "$legacy_crs_collection"
+fi
+
 # Centralized AllowLists require CrowdSec 1.6.8 or newer. The entries file is
 # bind-mounted read-only; the AllowList itself persists in CrowdSec's database.
 allowlist_name="installer_trusted_ips"
