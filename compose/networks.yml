@@ -24,3 +24,5 @@ networks:
       config:
         - subnet: ${SOCKET_PROXY_NETWORK_SUBNET:-172.31.192.0/24}
         - subnet: ${SOCKET_PROXY_NETWORK_IPV6_SUBNET:-fd00:1:be:c::/64}
+  monitoring:
+    external: true
