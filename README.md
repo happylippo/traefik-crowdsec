@@ -86,7 +86,7 @@ Die Tests erzeugen absichtlich verdächtige Anfragen. Das Skript löscht vorab a
 
 ## CrowdSec-AllowList
 
-Der Installer kann IP-Adressen und CIDR-Netze aufnehmen, die CrowdSec dauerhaft zulassen soll. Trenne Einträge durch Komma, Leerzeichen oder Semikolon. CrowdSec speichert diese Einträge persistent. Der Stack enthält außerdem eine CRS-Regel, die HTTP/3 in der Protokollprüfung erlaubt.
+Der Installer kann IP-Adressen und CIDR-Netze aufnehmen, die CrowdSec dauerhaft zulassen soll. Trenne Einträge durch Komma, Leerzeichen oder Semikolon. CrowdSec speichert diese Einträge persistent.
 
 ## Weiterführende Links
 
