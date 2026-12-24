@@ -18,9 +18,6 @@ fi
 for command_name in htpasswd sed python3; do
   if ! command -v "$command_name" >/dev/null 2>&1; then
     echo "$command_name wird für die Erstinstallation benötigt." >&2
-    if [[ "$command_name" == "htpasswd" ]]; then
-      echo "Installiere es beispielsweise unter Debian/Ubuntu mit: sudo apt install apache2-utils" >&2
-    fi
     exit 1
   fi
 done
@@ -127,7 +124,7 @@ import re
 import sys
 
 raw = os.environ["ALLOWLIST_INPUT"]
-tokens = [part for part in re.split(r"[,;\\s]+", raw.strip()) if part]
+tokens = [part for part in re.split(r"[,;\s]+", raw.strip()) if part]
 valid = []
 for token in tokens:
     try:
@@ -142,7 +139,7 @@ for token in tokens:
     if value not in valid:
         valid.append(value)
 with open(sys.argv[1], "w", encoding="utf-8") as output:
-    output.write("".join(value + "\\n" for value in valid))
+    output.write("".join(value + "\n" for value in valid))
 PY
 then
   rm -f "$allowlist_temp"
@@ -210,25 +207,13 @@ echo "Traefik Basic Auth"
 current_user="$(env_get "$PROJECT_DIR/.env" BASIC_AUTH_USER)"
 read -r -p "Basic-Auth-Benutzername [${current_user:-admin}]: " basic_user_answer
 basic_user_answer="${basic_user_answer:-${current_user:-admin}}"
-if [[ "$basic_user_answer" == *:* || "$basic_user_answer" == *$'\\n'* ]]; then
-  echo "Der Benutzername darf keinen Doppelpunkt enthalten." >&2
-  exit 1
-fi
+if [[ "$basic_user_answer" == *:* || "$basic_user_answer" == *$'\n'* ]]; then echo "Der Benutzername darf keinen Doppelpunkt enthalten." >&2; exit 1; fi
 env_set "$PROJECT_DIR/.env" BASIC_AUTH_USER "$basic_user_answer"
-read -r -s -p "Basic-Auth-Passwort (Eingabe bleibt verborgen): " basic_password
-echo
-if [[ -z "$basic_password" ]]; then
-  echo "Das Passwort darf nicht leer sein." >&2
-  exit 1
-fi
+read -r -s -p "Basic-Auth-Passwort (Eingabe bleibt verborgen): " basic_password; echo
+if [[ -z "$basic_password" ]]; then echo "Das Passwort darf nicht leer sein." >&2; exit 1; fi
 htpasswd_file="$PROJECT_DIR/data/traefik/.htpasswd"
 mkdir -p "$(dirname "$htpasswd_file")"
-if ! printf '%s\\n' "$basic_password" | htpasswd -niB -C 12 "$basic_user_answer" > "$htpasswd_file"; then
-  echo "bcrypt-Hash für Basic Auth konnte nicht erzeugt werden." >&2
-  rm -f "$htpasswd_file"
-  unset basic_password
-  exit 1
-fi
+printf '%s\n' "$basic_password" | htpasswd -niB -C 12 -i "$basic_user_answer" > "$htpasswd_file"
 chmod 600 "$htpasswd_file"
 unset basic_password
 
@@ -248,7 +233,7 @@ if [[ ! -f "$traefik_config" ]]; then
 fi
 
 # Keep the ACME contact address in sync for all configured certificate resolvers.
-cert_email_yaml="${cert_email//\\'/\\'\\'}"
+cert_email_yaml="${cert_email//\'/\'\'}"
 cert_email_yaml="'$cert_email_yaml'"
 email_temp_config="$(mktemp "${traefik_config}.XXXXXX")"
 if ! CERT_EMAIL_YAML="$cert_email_yaml" awk '
@@ -279,11 +264,11 @@ if [[ "$use_cloudflare_forwarded_headers" == true ]]; then
   fi
   cloudflare_download_dir="$(mktemp -d)"
   trap 'rm -rf "$cloudflare_download_dir"; rm -f "$replacement_file" "$temp_config"' EXIT
-  if ! curl --fail --silent --show-error --location --max-time 20 \\
-    https://www.cloudflare.com/ips-v4 \\
+  if ! curl --fail --silent --show-error --location --max-time 20 \
+    https://www.cloudflare.com/ips-v4 \
     --output "$cloudflare_download_dir/ips-v4" ||
-    ! curl --fail --silent --show-error --location --max-time 20 \\
-      https://www.cloudflare.com/ips-v6 \\
+    ! curl --fail --silent --show-error --location --max-time 20 \
+      https://www.cloudflare.com/ips-v6 \
       --output "$cloudflare_download_dir/ips-v6"; then
     echo "Cloudflare-IP-Listen konnten nicht abgerufen werden." >&2
     exit 1
@@ -299,15 +284,15 @@ if [[ "$use_cloudflare_forwarded_headers" == true ]]; then
     echo "    forwardedHeaders:"
     echo "      trustedIPs:"
     while IFS= read -r cidr || [[ -n "$cidr" ]]; do
-      printf '        - "%s"\\n' "$cidr"
+      printf '        - "%s"\n' "$cidr"
     done < "$cloudflare_download_dir/ips-v4"
     while IFS= read -r cidr || [[ -n "$cidr" ]]; do
-      printf '        - "%s"\\n' "$cidr"
+      printf '        - "%s"\n' "$cidr"
     done < "$cloudflare_download_dir/ips-v6"
     echo "    # END CLOUDFLARE_FORWARDED_HEADERS_WEBSECURE"
   } > "$replacement_file"
 else
-  printf '    # __CLOUDFLARE_FORWARDED_HEADERS_WEBSECURE__\\n' > "$replacement_file"
+  printf '    # __CLOUDFLARE_FORWARDED_HEADERS_WEBSECURE__\n' > "$replacement_file"
 fi
 
 if ! awk -v replacement_file="$replacement_file" '
