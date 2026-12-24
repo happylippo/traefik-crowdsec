@@ -13,10 +13,16 @@ Ein lokaler Docker-Compose-Stack für HTTPS-Routing, Traefik-Dashboard-Schutz un
 ## Voraussetzungen
 
 - Docker Engine und Docker Compose v2 mit Unterstützung für Compose `include`
-- Bash, OpenSSL und Python 3
+- Bash, `htpasswd` (Apache HTTP Server Utilities) und Python 3
 - `curl`, falls Cloudflare-IP-Netze als vertrauenswürdige Forwarded Headers aktiviert werden
 - Zugriff auf den Docker-Daemon sowie freie Ports 443/TCP und 443/UDP
 - IPv6-Unterstützung für Docker-Bridge-Netzwerke
+
+Unter Debian/Ubuntu installierst du `htpasswd` bei Bedarf mit:
+
+```bash
+sudo apt install apache2-utils
+```
 
 ## Schnellstart
 
@@ -24,13 +30,19 @@ Ein lokaler Docker-Compose-Stack für HTTPS-Routing, Traefik-Dashboard-Schutz un
 ./first_install.sh
 ```
 
-Der Installer fragt Zertifikatsresolver (Cloudflare, deSEC oder Let's Encrypt), E-Mail, Zertifikats- und Wildcard-Domain, Dashboard-Hostname und Basic-Auth-Benutzername und -Passwort ab. Das Passwort wird verdeckt eingelesen und als APR1-Hash in `data/traefik/.htpasswd` abgelegt. Außerdem können CrowdSec-AllowList-Einträge und vertrauenswürdige Cloudflare-Proxy-Netze festgelegt werden. DNS-API-Tokens werden bei Bedarf verdeckt abgefragt. `.env` und Passwortdatei sind nur für den Besitzer lesbar.
+Der Installer fragt Zertifikatsresolver (Cloudflare, deSEC oder Let's Encrypt), E-Mail, Zertifikats- und Wildcard-Domain, Dashboard-Hostname und Basic-Auth-Benutzername und -Passwort ab. Das Passwort wird verdeckt eingelesen und als bcrypt-Hash in `data/traefik/.htpasswd` abgelegt (Kostenfaktor 12). Die Passwortdatei wird mit Berechtigungen `0600` angelegt. Außerdem können CrowdSec-AllowList-Einträge und vertrauenswürdige Cloudflare-Proxy-Netze festgelegt werden. DNS-API-Tokens werden bei Bedarf verdeckt abgefragt. Die Datei `.env` ist nur für den Besitzer lesbar.
 
 Leere Eingaben übernehmen Vorgaben, soweit angegeben. `traefik.localhost` eignet sich für lokale Tests, aber nicht als öffentlich gültiger TLS-Hostname. Für öffentliche Domains müssen DNS, Resolver und Zertifikatsnamen zusammenpassen. Let's Encrypt TLS-ALPN kann keine Wildcard-Zertifikate ausstellen.
 
 ## Basic Auth und Dashboard
 
-Das Dashboard ist mit der Traefik-Middleware `basic-auth@file` geschützt. Der Installer erzeugt die Zugangsdaten; ändere sie erneut mit `./first_install.sh` oder erstelle die Hash-Zeile mit `htpasswd -nB BENUTZER` und aktualisiere `data/traefik/.htpasswd`. Die Datei enthält ausschließlich Hashes. Die Dashboard-Route ist zusätzlich auf die Netze in `data/traefik/dynamic_conf/lan-only.yml` beschränkt; passe diese Liste für dein Client-Netz an.
+Das Dashboard ist mit der Traefik-Middleware `basic-auth@file` geschützt. Der Installer erzeugt die Zugangsdaten mit bcrypt; das Klartextpasswort wird nicht als Kommandozeilenargument an `htpasswd` übergeben. Ändere die Zugangsdaten erneut mit `./first_install.sh` oder erstelle eine bcrypt-Hash-Zeile interaktiv mit:
+
+```bash
+htpasswd -nB -C 12 BENUTZER
+```
+
+Füge die erzeugte Zeile in `data/traefik/.htpasswd` ein. Die Datei enthält ausschließlich Hashes. Die Dashboard-Route ist zusätzlich auf die Netze in `data/traefik/dynamic_conf/lan-only.yml` beschränkt; passe diese Liste für dein Client-Netz an.
 
 Weitere Dienste können das externe Compose-Netzwerk `proxy` verwenden und die Middleware `basic-auth@file` erhalten. Beispiel:
 
