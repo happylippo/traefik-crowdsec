@@ -2,8 +2,17 @@
 
 set -euo pipefail
 
-if ! command -v curl >/dev/null 2>&1; then
-    echo "curl ist nicht installiert. Bitte installiere curl und starte das Skript erneut." >&2
+CURL_BIN="$(type -P curl 2>/dev/null || true)"
+if [[ -z "$CURL_BIN" ]]; then
+    for candidate in /usr/bin/curl /usr/local/bin/curl /bin/curl /opt/homebrew/bin/curl /snap/bin/curl; do
+        if [[ -x "$candidate" ]]; then
+            CURL_BIN="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -z "$CURL_BIN" ]]; then
+    echo "curl wurde im PATH und in den üblichen Installationspfaden nicht gefunden (PATH: $PATH)." >&2
     exit 1
 fi
 
@@ -61,7 +70,7 @@ test_attack() {
 
     printf "  -> Teste %-40s" "$NAME"
 
-    if CODE=$(curl -ks --connect-timeout 5 --max-time 15 -o /dev/null -w '%{http_code}' -- "${URL}${PATH}"); then
+    if CODE=$("$CURL_BIN" -ks --connect-timeout 5 --max-time 15 -o /dev/null -w '%{http_code}' -- "${URL}${PATH}"); then
         if [[ "$CODE" == "403" ]]; then
             echo -e "${GREEN}Blockiert (HTTP Code: ${CODE}) ✓${RESET}"
         else
