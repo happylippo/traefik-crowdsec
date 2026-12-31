@@ -86,7 +86,7 @@ Führe es auf einem Host mit Bash, curl, Docker-Zugriff und laufendem Compose-Di
 ./scripts/crowdsec-test.sh
 ```
 
-Die Tests erzeugen absichtlich verdächtige Anfragen. Das Skript löscht vorab alle bestehenden CrowdSec-Decisions im Container `crowdsec`; führe es daher nur aus, wenn du diese Bans wirklich entfernen möchtest. Nicht jede Anfrage muss blockiert werden: Das Ergebnis hängt von aktivierten AppSec-Regeln und der Erreichbarkeit des Ziel-Hosts ab.
+Die Tests erzeugen absichtlich verdächtige Anfragen. Nicht jede Anfrage muss blockiert werden: Das Ergebnis hängt von aktivierten AppSec-Regeln und der Erreichbarkeit des Ziel-Hosts ab.
 
 ## Struktur
 
