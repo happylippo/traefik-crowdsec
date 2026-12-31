@@ -2,6 +2,11 @@
 
 set -euo pipefail
 
+if ! command -v curl >/dev/null 2>&1; then
+    echo "curl ist nicht installiert. Bitte installiere curl und starte das Skript erneut." >&2
+    exit 1
+fi
+
 #########################################
 # Farben
 #########################################
