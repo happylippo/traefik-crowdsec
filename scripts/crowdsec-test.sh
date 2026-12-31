@@ -22,22 +22,17 @@ echo "   CrowdSec AppSec (WAF) Test-Skript"
 echo "=============================================="
 echo
 
-read -rp "Bitte gib deine Traefik-Domain ein (z.B. traefik.deinedomain.de): " DOMAIN
+read -rp "Bitte gib deinen Traefik-Hostnamen ein (z.B. traefik.deinedomain.de): " DOMAIN
+
+if [[ ! "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$ ]] || ((${#DOMAIN} > 253)); then
+    echo "Ungültiger Hostname. Bitte nur DNS-Labels ohne Schema, Port oder Pfad eingeben." >&2
+    exit 1
+fi
 
 URL="https://${DOMAIN}"
 
 echo
 echo "Ziel-URL festgelegt auf: ${URL}"
-
-#########################################
-# Alte Bans entfernen
-#########################################
-
-echo "Bereinige Altlasten (Lösche alle bestehenden Bans)..."
-
-docker exec -it crowdsec cscli decisions delete --all >/dev/null 2>&1 || true
-
-echo
 
 #########################################
 # Metriken vorher
@@ -55,16 +50,21 @@ docker exec -it crowdsec cscli metrics
 test_attack() {
 
     local NAME="$1"
-    local CURL="$2"
+    local PATH="$2"
+    local CODE
+    local CURL_STATUS
 
     printf "  -> Teste %-40s" "$NAME"
 
-    CODE=$(eval "$CURL")
-
-    if [[ "$CODE" == "403" ]]; then
-        echo -e "${GREEN}Blockiert (HTTP Code: ${CODE}) ✓${RESET}"
+    if CODE=$(curl -ks --connect-timeout 5 --max-time 15 -o /dev/null -w '%{http_code}' -- "${URL}${PATH}"); then
+        if [[ "$CODE" == "403" ]]; then
+            echo -e "${GREEN}Blockiert (HTTP Code: ${CODE}) ✓${RESET}"
+        else
+            echo -e "${RED}NICHT blockiert (HTTP Code: ${CODE}) ✗${RESET}"
+        fi
     else
-        echo -e "${RED}NICHT blockiert (HTTP Code: ${CODE}) ✗${RESET}"
+        CURL_STATUS=$?
+        echo -e "${RED}Curl-Verbindungsfehler (Exit-Code: ${CURL_STATUS}, HTTP Code: ${CODE:-nicht verfügbar}) ✗${RESET}"
     fi
 }
 
@@ -80,41 +80,41 @@ echo "--- Standard Web-Angriffe (OWASP CRS IDs) ---"
 
 test_attack \
 "SQL-Injection (SQLi)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/?id=1%20UNION%20SELECT%201,2,3'"
+"/?id=1%20UNION%20SELECT%201,2,3"
 
 test_attack \
 "Cross-Site Scripting (XSS)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/?q=%3Cscript%3Ealert(1)%3C/script%3E'"
+"/?q=%3Cscript%3Ealert(1)%3C/script%3E"
 
 test_attack \
 "Local File Inclusion (LFI)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/?file=../../../../etc/passwd'"
+"/?file=../../../../etc/passwd"
 
 echo
 echo "--- Generische Web-Angriffe (Namen-IDs) ---"
 
 test_attack \
 "WP Uploads PHP (generic-wordpress-uploads-php)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/wp-content/uploads/shell.php'"
+"/wp-content/uploads/shell.php"
 
 test_attack \
 "WP Uploads Listing (generic-wordpress-uploads-listing)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/wp-content/uploads/'"
+"/wp-content/uploads/"
 
 echo
 echo "--- Virtual Patching (CVEs & Exposures) ---"
 
 test_attack \
 "PHP CGI RCE (CVE-2024-4577)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/?%ADd+allow_url_include=1'"
+"/?%ADd+allow_url_include=1"
 
 test_attack \
 "Exposed .env Datei (vpatch-env-access)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/.env'"
+"/.env"
 
 test_attack \
 "Exposed Git Verzeichnis (vpatch-git-config)..." \
-"curl -ks -o /dev/null -w '%{http_code}' '${URL}/.git/config'"
+"/.git/config"
 
 #########################################
 # Warten
